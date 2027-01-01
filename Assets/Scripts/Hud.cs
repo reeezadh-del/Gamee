@@ -103,11 +103,14 @@ public partial class Game
 
     void OnGUI()
     {
+        // the built-in font has no Persian letters on Android, so we ship our own
         if (label == null)
         {
-            label = new GUIStyle(GUI.skin.label) { fontSize = (int)(4.5f * Unit), alignment = TextAnchor.UpperRight, fontStyle = FontStyle.Bold };
-            button = new GUIStyle(GUI.skin.box) { fontSize = (int)(5 * Unit), alignment = TextAnchor.MiddleCenter };
-            title = new GUIStyle(GUI.skin.label) { fontSize = (int)(10 * Unit), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+            var font = Resources.Load<Font>("Font");
+            if (font != null) GUI.skin.font = font;
+            label = new GUIStyle(GUI.skin.label) { font = font, fontSize = (int)(4.5f * Unit), alignment = TextAnchor.UpperRight, fontStyle = FontStyle.Bold };
+            button = new GUIStyle(GUI.skin.box) { font = font, fontSize = (int)(5 * Unit), alignment = TextAnchor.MiddleCenter };
+            title = new GUIStyle(GUI.skin.label) { font = font, fontSize = (int)(10 * Unit), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
         }
         if (menuOpen) { DrawMenu(); return; }
         GUI.Box(ToGui(MenuButton), Persian.Fix("توقف"), button);
