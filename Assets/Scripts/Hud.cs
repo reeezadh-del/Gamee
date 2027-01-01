@@ -54,7 +54,7 @@ public partial class Game
     {
         GUI.Box(new Rect(0, 0, Screen.width, Screen.height), GUIContent.none);
         GUI.Box(new Rect(0, 0, Screen.width, Screen.height), GUIContent.none);
-        GUI.Label(new Rect(0, 10 * Unit, Screen.width, 18 * Unit), Persian.Fix("جانباز ایرانی"), title);
+        GUI.Label(new Rect(0, 10 * Unit, Screen.width, 18 * Unit), "dh", title);
         if (MenuItem(0, started ? "ادامه" : "شروع بازی")) SetMenu(false);
         if (MenuItem(1, soundOn ? "صدا: روشن" : "صدا: خاموش")) { soundOn = !soundOn; ApplySettings(); }
         if (MenuItem(2, highQuality ? "کیفیت: زیاد" : "کیفیت: کم")) { highQuality = !highQuality; ApplySettings(); }
