@@ -20,14 +20,22 @@ public static class Persian
 
     public static string Fix(string s)
     {
+        s = s.Replace("\u0644\u0627", "\uE000");   // lam + alef is one shape
         var shaped = new char[s.Length];
         for (int i = 0; i < s.Length; i++)
         {
+            if (s[i] == '\uE000')
+            {
+                int[] before;
+                bool joined = i > 0 && Forms.TryGetValue(s[i - 1], out before) && before[1] == 4;
+                shaped[i] = joined ? '\uFEFC' : '\uFEFB';
+                continue;
+            }
             int[] f;
             if (!Forms.TryGetValue(s[i], out f)) { shaped[i] = s[i]; continue; }
             int[] prev = null;
             bool joinPrev = i > 0 && Forms.TryGetValue(s[i - 1], out prev) && prev[1] == 4;
-            bool joinNext = f[1] == 4 && i + 1 < s.Length && Forms.ContainsKey(s[i + 1]);
+            bool joinNext = f[1] == 4 && i + 1 < s.Length && (Forms.ContainsKey(s[i + 1]) || s[i + 1] == '\uE000');
             int form = joinPrev ? (joinNext ? 3 : 1) : (joinNext ? 2 : 0);
             shaped[i] = (char)(f[0] + form);
         }

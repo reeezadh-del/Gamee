@@ -20,7 +20,7 @@ public partial class Game : MonoBehaviour
     Camera cam;
     Car driving;
     Lan lan;
-    float yaw, pitch = 18f, verticalSpeed;
+    float yaw, pitch = 10f, verticalSpeed;
     Shader shader;
     readonly Dictionary<Color, Material> materials = new Dictionary<Color, Material>();
 
@@ -38,16 +38,17 @@ public partial class Game : MonoBehaviour
         if (cam == null) cam = new GameObject("Camera").AddComponent<Camera>();
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.55f, 0.74f, 0.92f);
-        cam.farClipPlane = 260f;
+        cam.farClipPlane = 600f;
 
         if (FindFirstObjectByType<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
         sfx = new Sfx(gameObject);
 
         BuildCity();
         BuildStreets();
+        BuildShiraz();
         StaticBatchingUtility.Combine(GameObject.Find("City"));
         StaticBatchingUtility.Combine(GameObject.Find("Streets"));
-        player = BuildPerson("Player", new Color(0.33f, 0.40f, 0.22f), new Vector3(0, 0.1f, 0));
+        player = BuildPerson("Player", new Color(0.08f, 0.08f, 0.09f), new Vector3(0, 0.1f, 0));
         body = player.gameObject.AddComponent<CharacterController>();
         body.height = 1.9f; body.radius = 0.4f; body.center = new Vector3(0, 0.95f, 0);
         SpawnCars();
@@ -58,7 +59,7 @@ public partial class Game : MonoBehaviour
         lan = new Lan();
     }
 
-    void OnDestroy() { if (lan != null) lan.Dispose(); }
+    void OnDestroy() { Font.textureRebuilt -= OnFontRebuilt; if (lan != null) lan.Dispose(); }
 
     Material Mat(Color c)
     {
@@ -98,6 +99,7 @@ public partial class Game : MonoBehaviour
             {
                 var p = new Vector3(-Half + Cell * (x + 0.5f), 0, -Half + Cell * (z + 0.5f));
                 Part(PrimitiveType.Cube, root, p + Vector3.up * 0.05f, new Vector3(24, 0.1f, 24), new Color(0.62f, 0.60f, 0.56f), false);
+                if (x == 3 && z == 3) { Monument(root, p); continue; }
                 if ((x + z * 3) % 7 == 2) { Park(root, p); continue; }
                 for (int i = 0; i < 4; i++)
                 {
@@ -125,6 +127,7 @@ public partial class Game : MonoBehaviour
                     var awnings = new[] { new Color(0.10f, 0.45f, 0.25f), new Color(0.75f, 0.15f, 0.12f), new Color(0.12f, 0.35f, 0.60f) };
                     Part(PrimitiveType.Cube, root, new Vector3(q.x + face * 4.53f, 1.25f, q.z), new Vector3(0.1f, 2.4f, 3.2f), new Color(0.24f, 0.17f, 0.12f), false);
                     Part(PrimitiveType.Cube, root, new Vector3(q.x + face * 5f, 2.75f, q.z), new Vector3(1.1f, 0.15f, 4.4f), awnings[rnd.Next(awnings.Length)], false);
+                    ShopSign(root, new Vector3(q.x + face * 4.65f, 3.35f, q.z), face, ShopNames[rnd.Next(ShopNames.Length)]);
                 }
             }
 
@@ -157,7 +160,9 @@ public partial class Game : MonoBehaviour
         Color[] hairs = { new Color(0.08f, 0.06f, 0.05f), new Color(0.22f, 0.13f, 0.08f), new Color(0.55f, 0.55f, 0.55f) };
         var skin = skins[look.Next(skins.Length)];
         var hair = hairs[look.Next(hairs.Length)];
-        bool soldier = name == "Player" || name == "Remote";
+        bool hero = name == "Player" || name == "Remote";
+        bool chador = !hero && look.Next(3) == 0;
+        if (chador) uniform = new Color(0.06f, 0.06f, 0.07f);
 
         Blob(t, new Vector3(0.9f, 0.005f, 0.9f));
         Part(PrimitiveType.Capsule, t, new Vector3(0, 1.13f, 0), new Vector3(0.62f, 0.42f, 0.38f), uniform, false);
@@ -167,16 +172,19 @@ public partial class Game : MonoBehaviour
         Part(PrimitiveType.Sphere, t, new Vector3(0, 1.89f, -0.04f), new Vector3(0.44f, 0.3f, 0.44f), hair, false);
         for (int s = -1; s <= 1; s += 2)
             Part(PrimitiveType.Sphere, t, new Vector3(s * 0.08f, 1.81f, 0.18f), Vector3.one * 0.05f, Color.black, false);
-        if (soldier)
+        if (hero)
         {
-            // chafiyeh and backpack
-            Part(PrimitiveType.Cube, t, new Vector3(0, 1.51f, 0.02f), new Vector3(0.46f, 0.1f, 0.38f), Color.white, false);
-            Part(PrimitiveType.Cube, t, new Vector3(0.1f, 1.33f, 0.2f), new Vector3(0.14f, 0.34f, 0.04f), Color.white, false);
-            Part(PrimitiveType.Cube, t, new Vector3(0, 1.2f, -0.28f), new Vector3(0.4f, 0.46f, 0.22f), uniform * 0.55f, false);
+            Part(PrimitiveType.Sphere, t, new Vector3(0, 1.52f, -0.17f), new Vector3(0.42f, 0.3f, 0.25f), uniform, false);   // hood
+            Label(t, "IRAN", new Vector3(0, 1.22f, -0.215f), Quaternion.identity, 0.16f, new Color(0.85f, 0.85f, 0.85f));
+        }
+        if (chador)
+        {
+            Part(PrimitiveType.Capsule, t, new Vector3(0, 0.85f, -0.02f), new Vector3(0.74f, 0.8f, 0.56f), uniform, false);
+            Part(PrimitiveType.Sphere, t, new Vector3(0, 1.84f, -0.06f), new Vector3(0.5f, 0.52f, 0.46f), uniform, false);
         }
 
         var limbs = new Transform[4];
-        var trousers = soldier ? uniform * 0.7f : new Color(0.20f, 0.22f, 0.28f);
+        var trousers = hero ? new Color(0.20f, 0.33f, 0.52f) : new Color(0.20f, 0.22f, 0.28f);
         for (int i = 0; i < 2; i++)
         {
             int s = i == 0 ? -1 : 1;
@@ -237,6 +245,11 @@ public partial class Game : MonoBehaviour
             Part(PrimitiveType.Cube, t, new Vector3(s * 0.65f, 0.8f, -2.01f), new Vector3(0.35f, 0.18f, 0.06f), Color.red, false)
                 .GetComponent<Renderer>().sharedMaterial = Glow(new Color(0.9f, 0.08f, 0.05f));
         }
+        for (int s = -1; s <= 1; s += 2)
+        {
+            Part(PrimitiveType.Cube, t, new Vector3(0, 0.78f, s * 2.03f), new Vector3(0.6f, 0.15f, 0.02f), Color.white, false);
+            Part(PrimitiveType.Cube, t, new Vector3(-0.27f, 0.78f, s * 2.035f), new Vector3(0.07f, 0.15f, 0.02f), new Color(0.05f, 0.2f, 0.7f), false);
+        }
         var wheels = new Transform[4];
         for (int w = 0; w < 4; w++)
         {
@@ -254,7 +267,7 @@ public partial class Game : MonoBehaviour
 
     void SpawnCars()
     {
-        Color[] paint = { Color.white, new Color(0.1f, 0.35f, 0.7f), new Color(0.75f, 0.12f, 0.1f), new Color(0.35f, 0.38f, 0.2f) };
+        Color[] paint = { new Color(0.92f, 0.92f, 0.93f), new Color(0.1f, 0.35f, 0.7f), new Color(0.75f, 0.12f, 0.1f), new Color(0.62f, 0.63f, 0.66f) };
         for (int i = 0; i < 8; i++)
         {
             var t = BuildCar(paint[i % 4], i % 3);
@@ -295,7 +308,7 @@ public partial class Game : MonoBehaviour
     void Walk(float dt)
     {
         var dir = Quaternion.Euler(0, yaw, 0) * new Vector3(stick.x, 0, stick.y);
-        float speed = 7.5f;
+        float speed = running ? 11f : 6f;
         if (body.isGrounded)
         {
             verticalSpeed = jumpPressed ? 6.5f : -1f;

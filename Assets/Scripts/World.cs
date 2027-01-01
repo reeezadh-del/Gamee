@@ -41,7 +41,7 @@ public partial class Game
     void SpawnTraffic()
     {
         int[,] loops = { { 1, 1, 3, 3 }, { 3, 3, 5, 5 }, { 1, 4, 2, 5 }, { 4, 1, 5, 2 }, { 2, 2, 4, 4 }, { 1, 1, 5, 5 } };
-        Color[] paint = { new Color(0.95f, 0.75f, 0.1f), new Color(0.6f, 0.6f, 0.65f), new Color(0.15f, 0.45f, 0.35f) };
+        Color[] paint = { new Color(0.95f, 0.75f, 0.1f), new Color(0.92f, 0.92f, 0.93f), new Color(0.6f, 0.6f, 0.65f) };   // taxi, white, silver
         for (int i = 0; i < loops.GetLength(0); i++)
         {
             float x0 = Line(loops[i, 0]) + 2.5f, z0 = Line(loops[i, 1]) + 2.5f;
