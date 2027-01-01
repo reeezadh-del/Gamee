@@ -47,7 +47,7 @@ public partial class Game
             float x0 = Line(loops[i, 0]) + 2.5f, z0 = Line(loops[i, 1]) + 2.5f;
             float x1 = Line(loops[i, 2]) - 2.5f, z1 = Line(loops[i, 3]) - 2.5f;
             var route = new[] { new Vector3(x0, 0.05f, z0), new Vector3(x0, 0.05f, z1), new Vector3(x1, 0.05f, z1), new Vector3(x1, 0.05f, z0) };
-            var t = BuildCar(paint[i % paint.Length]);
+            var t = BuildCar(paint[i % paint.Length], (i + 1) % 3);
             int from = i % 4;
             t.position = Vector3.Lerp(route[from], route[(from + 1) % 4], 0.5f);
             traffic.Add(new Traffic { t = t, route = route, next = (from + 1) % 4 });
