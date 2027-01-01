@@ -1,6 +1,6 @@
 Shader "Janbaz/Simple"
 {
-    Properties { _Color ("Color", Color) = (1,1,1,1) }
+    Properties { _Color ("Color", Color) = (1,1,1,1) _Glow ("Glow", Float) = 0 }
     SubShader
     {
         Tags { "RenderType"="Opaque" }
@@ -11,6 +11,9 @@ Shader "Janbaz/Simple"
             #pragma fragment frag
             #include "UnityCG.cginc"
             fixed4 _Color;
+            float _Glow;
+            float _JDay;      // 0 = night, 1 = noon (set by World.cs)
+            fixed4 _JSky;
             struct v2f { float4 pos : SV_POSITION; float3 normal : TEXCOORD0; float depth : TEXCOORD1; };
             v2f vert(appdata_base v)
             {
@@ -24,7 +27,9 @@ Shader "Janbaz/Simple"
             {
                 float light = 0.55 + 0.5 * saturate(dot(normalize(i.normal), normalize(float3(0.4, 0.9, 0.25))));
                 float fog = saturate((i.depth - 80.0) / 170.0);
-                return fixed4(lerp(_Color.rgb * light, float3(0.55, 0.74, 0.92), fog), 1);
+                float3 lit = _Color.rgb * light * lerp(float3(0.28, 0.32, 0.48), float3(1, 1, 1), _JDay);
+                lit = lerp(lit, _Color.rgb, _Glow * (1 - _JDay));
+                return fixed4(lerp(lit, _JSky.rgb, fog), 1);
             }
             ENDCG
         }

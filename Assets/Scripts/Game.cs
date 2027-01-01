@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Janbaz Irani - v0.1 : open city, third person, vehicles, free roam, LAN players.
+// Janbaz Irani - v0.2 : open city, third person, vehicles, free roam, LAN players.
 // Everything is created from code, so no editor work is needed.
 public partial class Game : MonoBehaviour
 {
@@ -9,7 +9,7 @@ public partial class Game : MonoBehaviour
     const float Cell = 34f;        // block + street
     const float Half = Blocks * Cell / 2f;
 
-    class Car { public Transform t; public float speed; }
+    class Car { public Transform t; public float speed; public BoxCollider box; }
 
     readonly List<Car> cars = new List<Car>();
     readonly List<Transform> walkers = new List<Transform>();
@@ -40,12 +40,19 @@ public partial class Game : MonoBehaviour
         cam.backgroundColor = new Color(0.55f, 0.74f, 0.92f);
         cam.farClipPlane = 260f;
 
+        if (FindFirstObjectByType<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
+        sfx = new Sfx(gameObject);
+
         BuildCity();
+        BuildStreets();
         player = BuildPerson("Player", new Color(0.33f, 0.40f, 0.22f), new Vector3(0, 0.1f, 0));
         body = player.gameObject.AddComponent<CharacterController>();
         body.height = 1.9f; body.radius = 0.4f; body.center = new Vector3(0, 0.95f, 0);
         SpawnCars();
         SpawnWalkers();
+        SpawnTraffic();
+        LoadSettings();
+        UpdateSky();
         lan = new Lan();
     }
 
@@ -55,6 +62,14 @@ public partial class Game : MonoBehaviour
     {
         Material m;
         if (!materials.TryGetValue(c, out m)) { m = new Material(shader); m.color = c; materials[c] = m; }
+        return m;
+    }
+
+    // a material that stays lit at night (windows, lamps, car lights)
+    Material Glow(Color c)
+    {
+        Material m;
+        if (!glows.TryGetValue(c, out m)) { m = new Material(shader); m.color = c; m.SetFloat("_Glow", 1f); glows[c] = m; }
         return m;
     }
 
@@ -89,7 +104,10 @@ public partial class Game : MonoBehaviour
                     var color = walls[rnd.Next(walls.Length)];
                     Part(PrimitiveType.Cube, root, q, new Vector3(9, h, 9), color, true);
                     for (float y = 2.2f; y < h - 1; y += 3f)
-                        Part(PrimitiveType.Cube, root, new Vector3(q.x, y, q.z), new Vector3(9.06f, 1.1f, 7f), new Color(0.20f, 0.32f, 0.45f), false);
+                    {
+                        var window = Part(PrimitiveType.Cube, root, new Vector3(q.x, y, q.z), new Vector3(9.06f, 1.1f, 7f), new Color(0.20f, 0.32f, 0.45f), false);
+                        if (rnd.Next(3) == 0) window.GetComponent<Renderer>().sharedMaterial = Glow(new Color(0.95f, 0.80f, 0.45f));
+                    }
                 }
             }
 
@@ -119,11 +137,44 @@ public partial class Game : MonoBehaviour
         Part(PrimitiveType.Capsule, t, new Vector3(0, 1.1f, 0), new Vector3(0.65f, 0.5f, 0.45f), uniform, false);
         Part(PrimitiveType.Sphere, t, new Vector3(0, 1.8f, 0), Vector3.one * 0.4f, new Color(0.87f, 0.68f, 0.52f), false);
         Part(PrimitiveType.Cube, t, new Vector3(0, 1.62f, 0.02f), new Vector3(0.45f, 0.1f, 0.35f), Color.white, false);
+        var limbs = new Transform[4];
+        for (int i = 0; i < 2; i++)
+        {
+            int s = i == 0 ? -1 : 1;
+            limbs[i] = Joint(t, new Vector3(s * 0.17f, 0.7f, 0));
+            Part(PrimitiveType.Cube, limbs[i], new Vector3(0, -0.35f, 0), new Vector3(0.22f, 0.7f, 0.25f), uniform * 0.7f, false);
+            limbs[i + 2] = Joint(t, new Vector3(s * 0.42f, 1.45f, 0));
+            Part(PrimitiveType.Cube, limbs[i + 2], new Vector3(0, -0.3f, 0), new Vector3(0.16f, 0.65f, 0.18f), uniform, false);
+        }
+        t.gameObject.AddComponent<Gait>().limbs = limbs;
+        return t;
+    }
+
+    static Transform Joint(Transform parent, Vector3 pos)
+    {
+        var j = new GameObject("Joint").transform;
+        j.SetParent(parent, false);
+        j.localPosition = pos;
+        return j;
+    }
+
+    Transform BuildCar(Color paint)
+    {
+        var t = new GameObject("Car").transform;
+        Part(PrimitiveType.Cube, t, new Vector3(0, 0.7f, 0), new Vector3(2, 0.6f, 4), paint, false);
+        Part(PrimitiveType.Cube, t, new Vector3(0, 1.25f, -0.3f), new Vector3(1.8f, 0.6f, 2), paint * 0.85f, false);
+        Part(PrimitiveType.Cube, t, new Vector3(0, 1.3f, -0.3f), new Vector3(1.84f, 0.4f, 1.7f), new Color(0.15f, 0.22f, 0.30f), false);
         for (int s = -1; s <= 1; s += 2)
         {
-            Part(PrimitiveType.Cube, t, new Vector3(s * 0.17f, 0.35f, 0), new Vector3(0.22f, 0.7f, 0.25f), uniform * 0.7f, false);
-            Part(PrimitiveType.Cube, t, new Vector3(s * 0.42f, 1.15f, 0), new Vector3(0.16f, 0.65f, 0.18f), uniform, false);
+            Part(PrimitiveType.Cube, t, new Vector3(s * 0.65f, 0.75f, 2f), new Vector3(0.35f, 0.18f, 0.06f), Color.white, false)
+                .GetComponent<Renderer>().sharedMaterial = Glow(new Color(1f, 0.95f, 0.75f));
+            Part(PrimitiveType.Cube, t, new Vector3(s * 0.65f, 0.75f, -2f), new Vector3(0.35f, 0.18f, 0.06f), Color.red, false)
+                .GetComponent<Renderer>().sharedMaterial = Glow(new Color(0.9f, 0.08f, 0.05f));
         }
+        for (int w = 0; w < 4; w++)
+            Part(PrimitiveType.Sphere, t, new Vector3(w % 2 == 0 ? -1 : 1, 0.4f, w < 2 ? -1.3f : 1.3f), new Vector3(0.4f, 0.8f, 0.8f), Color.black, false);
+        var box = t.gameObject.AddComponent<BoxCollider>();
+        box.center = new Vector3(0, 0.9f, 0); box.size = new Vector3(2, 1.3f, 4);
         return t;
     }
 
@@ -132,19 +183,15 @@ public partial class Game : MonoBehaviour
         Color[] paint = { Color.white, new Color(0.1f, 0.35f, 0.7f), new Color(0.75f, 0.12f, 0.1f), new Color(0.35f, 0.38f, 0.2f) };
         for (int i = 0; i < 8; i++)
         {
-            var t = new GameObject("Car").transform;
+            var t = BuildCar(paint[i % 4]);
             t.position = new Vector3(-Half + Cell * (i % 5 + 1), 0.05f, -Half + Cell * (i % 4 + 1) + 8);
-            Part(PrimitiveType.Cube, t, new Vector3(0, 0.7f, 0), new Vector3(2, 0.6f, 4), paint[i % 4], false);
-            Part(PrimitiveType.Cube, t, new Vector3(0, 1.25f, -0.3f), new Vector3(1.8f, 0.6f, 2), paint[i % 4] * 0.85f, false);
-            for (int w = 0; w < 4; w++)
-                Part(PrimitiveType.Sphere, t, new Vector3(w % 2 == 0 ? -1 : 1, 0.4f, w < 2 ? -1.3f : 1.3f), new Vector3(0.4f, 0.8f, 0.8f), Color.black, false);
-            cars.Add(new Car { t = t });
+            cars.Add(new Car { t = t, box = t.GetComponent<BoxCollider>() });
         }
     }
 
     Vector3 StreetPoint()
     {
-        return new Vector3(-Half + Cell * Random.Range(1, Blocks), 0.05f, Random.Range(-Half, Half));
+        return new Vector3(-Half + Cell * Random.Range(1, Blocks) + 6f, 0.05f, Random.Range(-Half, Half));
     }
 
     void SpawnWalkers()
@@ -159,19 +206,28 @@ public partial class Game : MonoBehaviour
 
     void Update()
     {
-        ReadInput();
         float dt = Mathf.Min(Time.deltaTime, 0.05f);
+        if (Input.GetKeyDown(KeyCode.Escape)) SetMenu(!menuOpen);
+        if (menuOpen) StopInput(); else ReadInput();
         if (driving != null) Drive(dt); else Walk(dt);
         MoveWalkers(dt);
+        MoveTraffic(dt);
+        UpdateSky();
+        sfx.Engine(driving != null, driving != null ? driving.speed / 24f : 0f);
         var pose = driving != null ? driving.t : player;
-        lan.Tick(this, pose.position, pose.eulerAngles.y, driving != null);
+        lan.Tick(this, pose.position, pose.eulerAngles.y, driving != null ? cars.IndexOf(driving) : -1);
     }
 
     void Walk(float dt)
     {
         var dir = Quaternion.Euler(0, yaw, 0) * new Vector3(stick.x, 0, stick.y);
         float speed = 7.5f;
-        if (body.isGrounded) verticalSpeed = jumpPressed ? 6.5f : -1f;
+        if (body.isGrounded)
+        {
+            verticalSpeed = jumpPressed ? 6.5f : -1f;
+            if (jumpPressed) sfx.Jump();
+            if (dir.sqrMagnitude > 0.1f && Time.time >= nextStep) { nextStep = Time.time + 0.32f; sfx.Step(); }
+        }
         verticalSpeed -= 18f * dt;
         body.Move((dir * speed + Vector3.up * verticalSpeed) * dt);
         if (dir.sqrMagnitude > 0.02f)
@@ -185,7 +241,11 @@ public partial class Game : MonoBehaviour
         t.Rotate(0, stick.x * 90f * dt * Mathf.Clamp(driving.speed / 8f, -1f, 1f), 0);
         var step = t.forward * driving.speed * dt;
         var center = t.position + Vector3.up * 1.1f;
-        if (Physics.CheckBox(center + step, new Vector3(1f, 0.5f, 2f), t.rotation)) driving.speed *= -0.25f;
+        if (Physics.CheckBox(center + step, new Vector3(1f, 0.5f, 2f), t.rotation))
+        {
+            if (Mathf.Abs(driving.speed) > 4f) sfx.Bump();
+            driving.speed *= -0.25f;
+        }
         else t.position += step;
         yaw = Mathf.LerpAngle(yaw, t.eulerAngles.y, 2.5f * dt);
         player.position = t.position;
@@ -193,8 +253,8 @@ public partial class Game : MonoBehaviour
 
     Car NearCar()
     {
-        foreach (var c in cars)
-            if (Vector3.Distance(c.t.position, player.position) < 4f) return c;
+        for (int i = 0; i < cars.Count; i++)
+            if (Vector3.Distance(cars[i].t.position, player.position) < 4f && !lan.Occupied(i)) return cars[i];
         return null;
     }
 
@@ -205,6 +265,7 @@ public partial class Game : MonoBehaviour
             driving = NearCar();
             if (driving == null) return;
             body.enabled = false;
+            driving.box.enabled = false;
             player.gameObject.SetActive(false);
         }
         else
@@ -212,12 +273,34 @@ public partial class Game : MonoBehaviour
             var exit = driving.t.position - driving.t.right * 2.2f;
             if (Physics.CheckSphere(exit + Vector3.up, 0.5f)) exit = driving.t.position + driving.t.right * 2.2f;
             if (Physics.CheckSphere(exit + Vector3.up, 0.5f)) return;
+            driving.box.enabled = true;
             player.position = exit;
             player.gameObject.SetActive(true);
             body.enabled = true;
             driving.speed = 0;
             driving = null;
         }
+    }
+
+    // another phone is driving this car
+    public void SyncCar(int index, Vector3 pos, float carYaw)
+    {
+        if (index < 0 || index >= cars.Count || cars[index] == driving) return;
+        var t = cars[index].t;
+        t.position = Vector3.Lerp(t.position, pos, 12f * Time.deltaTime);
+        t.rotation = Quaternion.Slerp(t.rotation, Quaternion.Euler(0, carYaw, 0), 12f * Time.deltaTime);
+    }
+
+    // two players took the same car at once: this one steps out
+    public void LeaveCar(int index)
+    {
+        if (driving == null || cars.IndexOf(driving) != index) return;
+        player.position = driving.t.position + Vector3.up * 2f;
+        player.gameObject.SetActive(true);
+        body.enabled = true;
+        driving.box.enabled = true;
+        driving.speed = 0;
+        driving = null;
     }
 
     void MoveWalkers(float dt)
