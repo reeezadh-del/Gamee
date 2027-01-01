@@ -3,14 +3,63 @@ using UnityEngine;
 public partial class Game
 {
     Vector2 stick, stickOrigin;
-    bool jumpPressed, carPressed;
+    bool jumpPressed, carPressed, menuOpen = true, started, soundOn = true, highQuality = true;
     int moveFinger = -1, lookFinger = -1;
-    GUIStyle label, button;
+    GUIStyle label, button, title;
 
     float Unit { get { return Screen.height / 100f; } }
     // screen coordinates, origin bottom-left (same as touches)
     Rect CarButton { get { return new Rect(Screen.width - 24 * Unit, 30 * Unit, 18 * Unit, 14 * Unit); } }
     Rect JumpButton { get { return new Rect(Screen.width - 24 * Unit, 10 * Unit, 18 * Unit, 14 * Unit); } }
+
+    Rect MenuButton { get { return new Rect(Screen.width * 0.5f - 8 * Unit, Screen.height - 12 * Unit, 16 * Unit, 10 * Unit); } }
+
+    void StopInput()
+    {
+        stick = Vector2.zero; jumpPressed = false; moveFinger = lookFinger = -1;
+    }
+
+    void SetMenu(bool open)
+    {
+        menuOpen = open;
+        if (!open) started = true;
+        StopInput();
+    }
+
+    void LoadSettings()
+    {
+        soundOn = PlayerPrefs.GetInt("sound", 1) == 1;
+        highQuality = PlayerPrefs.GetInt("quality", 1) == 1;
+        ApplySettings();
+    }
+
+    void ApplySettings()
+    {
+        AudioListener.volume = soundOn ? 1f : 0f;
+        Application.targetFrameRate = highQuality ? 60 : 30;
+        cam.farClipPlane = highQuality ? 260f : 160f;
+        PlayerPrefs.SetInt("sound", soundOn ? 1 : 0);
+        PlayerPrefs.SetInt("quality", highQuality ? 1 : 0);
+    }
+
+    bool MenuItem(int row, string text)
+    {
+        var r = new Rect(Screen.width * 0.5f - 25 * Unit, (34 + row * 17) * Unit, 50 * Unit, 14 * Unit);
+        if (!GUI.Button(r, Persian.Fix(text), button)) return false;
+        sfx.Click();
+        return true;
+    }
+
+    void DrawMenu()
+    {
+        GUI.Box(new Rect(0, 0, Screen.width, Screen.height), GUIContent.none);
+        GUI.Box(new Rect(0, 0, Screen.width, Screen.height), GUIContent.none);
+        GUI.Label(new Rect(0, 10 * Unit, Screen.width, 18 * Unit), Persian.Fix("جانباز ایرانی"), title);
+        if (MenuItem(0, started ? "ادامه" : "شروع بازی")) SetMenu(false);
+        if (MenuItem(1, soundOn ? "صدا: روشن" : "صدا: خاموش")) { soundOn = !soundOn; ApplySettings(); }
+        if (MenuItem(2, highQuality ? "کیفیت: زیاد" : "کیفیت: کم")) { highQuality = !highQuality; ApplySettings(); }
+        if (MenuItem(3, "خروج")) Application.Quit();
+    }
 
     void ReadInput()
     {
@@ -19,8 +68,9 @@ public partial class Game
         {
             if (t.phase == TouchPhase.Began)
             {
+                if (MenuButton.Contains(t.position)) { SetMenu(true); return; }
                 if (CarButton.Contains(t.position)) carPressed = true;
-                else if (JumpButton.Contains(t.position)) jumpPressed = true;
+                else if (JumpButton.Contains(t.position)) { if (driving != null) sfx.Horn(); else jumpPressed = true; }
                 else if (t.position.x < Screen.width * 0.4f && moveFinger < 0) { moveFinger = t.fingerId; stickOrigin = t.position; }
                 else if (lookFinger < 0) lookFinger = t.fingerId;
             }
@@ -57,6 +107,14 @@ public partial class Game
         {
             label = new GUIStyle(GUI.skin.label) { fontSize = (int)(4.5f * Unit), alignment = TextAnchor.UpperRight, fontStyle = FontStyle.Bold };
             button = new GUIStyle(GUI.skin.box) { fontSize = (int)(5 * Unit), alignment = TextAnchor.MiddleCenter };
+            title = new GUIStyle(GUI.skin.label) { fontSize = (int)(10 * Unit), alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+        }
+        if (menuOpen) { DrawMenu(); return; }
+        GUI.Box(ToGui(MenuButton), Persian.Fix("توقف"), button);
+        if (driving != null)
+        {
+            var speed = new Rect(Screen.width * 0.35f, 9 * Unit, Screen.width * 0.63f, 7 * Unit);
+            GUI.Label(speed, Persian.Fix("سرعت: " + Mathf.RoundToInt(Mathf.Abs(driving.speed) * 3.6f)), label);
         }
         var line = new Rect(Screen.width * 0.35f, 2 * Unit, Screen.width * 0.63f, 7 * Unit);
         GUI.Label(line, Persian.Fix("بازیکنان دیگر: " + lan.Count), label);
@@ -67,7 +125,11 @@ public partial class Game
         foreach (var p in lan.Positions) Dot(p, Color.yellow, map);
         Dot(player.position, Color.green, map);
 
-        if (driving != null) GUI.Box(ToGui(CarButton), Persian.Fix("پیاده شو"), button);
+        if (driving != null)
+        {
+            GUI.Box(ToGui(CarButton), Persian.Fix("پیاده شو"), button);
+            GUI.Box(ToGui(JumpButton), Persian.Fix("بوق"), button);
+        }
         else
         {
             if (NearCar() != null) GUI.Box(ToGui(CarButton), Persian.Fix("سوار شو"), button);
