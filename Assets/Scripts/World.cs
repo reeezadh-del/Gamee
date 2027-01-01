@@ -30,9 +30,11 @@ public partial class Game
         for (int x = 1; x < Blocks; x++)
             for (int z = 1; z < Blocks; z++)
             {
-                var p = new Vector3(Line(x) + 5.2f, 0, Line(z) + 5.2f);
-                Part(PrimitiveType.Cylinder, root, p + Vector3.up * 2.5f, new Vector3(0.18f, 2.5f, 0.18f), new Color(0.25f, 0.27f, 0.30f), true);
-                Part(PrimitiveType.Sphere, root, p + Vector3.up * 5.1f, Vector3.one * 0.6f, Color.white, false)
+                var p = new Vector3(Line(x) + 5.4f, 0.1f, Line(z) + 5.4f);
+                var pole = Model("streetlight", models, p, 6.5f);
+                var bounds = pole.GetComponentInChildren<Renderer>().bounds;
+                var head = new Vector3(2 * bounds.center.x - p.x, bounds.max.y - 0.3f, p.z);
+                Part(PrimitiveType.Sphere, root, head, Vector3.one * 0.35f, Color.white, false)
                     .GetComponent<Renderer>().sharedMaterial = lamp;
             }
     }
@@ -41,13 +43,13 @@ public partial class Game
     void SpawnTraffic()
     {
         int[,] loops = { { 1, 1, 3, 3 }, { 3, 3, 5, 5 }, { 1, 4, 2, 5 }, { 4, 1, 5, 2 }, { 2, 2, 4, 4 }, { 1, 1, 5, 5 } };
-        Color[] paint = { new Color(0.95f, 0.75f, 0.1f), new Color(0.92f, 0.92f, 0.93f), new Color(0.6f, 0.6f, 0.65f) };   // taxi, white, silver
+        string[] kinds = { "taxi", "sedan", "taxi", "hatchback" };
         for (int i = 0; i < loops.GetLength(0); i++)
         {
             float x0 = Line(loops[i, 0]) + 2.5f, z0 = Line(loops[i, 1]) + 2.5f;
             float x1 = Line(loops[i, 2]) - 2.5f, z1 = Line(loops[i, 3]) - 2.5f;
             var route = new[] { new Vector3(x0, 0.05f, z0), new Vector3(x0, 0.05f, z1), new Vector3(x1, 0.05f, z1), new Vector3(x1, 0.05f, z0) };
-            var t = BuildCar(paint[i % paint.Length], (i + 1) % 3);
+            var t = BuildCar(kinds[i % kinds.Length]);
             int from = i % 4;
             t.position = Vector3.Lerp(route[from], route[(from + 1) % 4], 0.5f);
             traffic.Add(new Traffic { t = t, route = route, next = (from + 1) % 4 });

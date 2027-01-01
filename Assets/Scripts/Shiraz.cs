@@ -59,6 +59,10 @@ public partial class Game
             Part(PrimitiveType.Cube, root, c + Vector3.up * 10.4f, new Vector3(2, 0.8f, 1.1f), shade, false);
         }
         Part(PrimitiveType.Cube, root, p + Vector3.up * 8.5f, new Vector3(6, 1.4f, 3), stone, false);
+        var carved = Textured("stone", stone, 2f);
+        var plain = Mat(stone);
+        foreach (var r in root.GetComponentsInChildren<Renderer>())
+            if (r.sharedMaterial == plain) r.sharedMaterial = carved;
     }
 
     void BuildShiraz()
@@ -90,6 +94,18 @@ public partial class Game
                         Part(PrimitiveType.Cylinder, root, p + offset + Vector3.up * 1.7f, new Vector3(0.28f, 1.7f, 0.28f), new Color(0.55f, 0.50f, 0.40f), true);
                         Part(PrimitiveType.Sphere, root, p + offset + Vector3.up * 4f, new Vector3(2.2f, 2f, 2.6f), leaves, false);
                     }
+            }
+
+        // benches, hydrants and bins in front of the buildings
+        for (int x = 0; x < Blocks; x++)
+            for (int z = 0; z < Blocks; z++)
+            {
+                if ((x == 3 && z == 3) || (x + z * 3) % 7 == 2) continue;
+                var p = new Vector3(Line(x) + Cell / 2, 0.1f, Line(z) + Cell / 2);
+                Model("bench", models, p + new Vector3(10.5f, 0, 3), 5f).rotation = Quaternion.Euler(0, 90, 0);
+                Model("firehydrant", models, p + new Vector3(-11.4f, 0, -7), 4f);
+                if ((x + z) % 2 == 0) Model("dumpster", models, p + new Vector3(0, 0, 5), 4.5f);
+                Model("trafficlight_A", models, p + new Vector3(11.4f, 0, 11.0f), 5f);
             }
 
         // blue road signs over the streets leading north

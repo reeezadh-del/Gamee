@@ -43,6 +43,7 @@ public partial class Game : MonoBehaviour
         if (FindFirstObjectByType<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
         sfx = new Sfx(gameObject);
 
+        models = new GameObject("Models").transform;
         BuildCity();
         BuildStreets();
         BuildShiraz();
@@ -90,7 +91,8 @@ public partial class Game : MonoBehaviour
     void BuildCity()
     {
         var root = new GameObject("City").transform;
-        Part(PrimitiveType.Cube, root, new Vector3(0, -0.5f, 0), new Vector3(Half * 2 + 20, 1, Half * 2 + 20), new Color(0.22f, 0.22f, 0.24f), true);
+        Part(PrimitiveType.Cube, root, new Vector3(0, -0.5f, 0), new Vector3(Half * 2 + 20, 1, Half * 2 + 20), new Color(0.22f, 0.22f, 0.24f), true)
+            .GetComponent<Renderer>().sharedMaterial = Textured("asphalt", new Color(0.27f, 0.27f, 0.29f), (Half * 2 + 20) / 6f);
 
         Color[] walls = { new Color(0.80f, 0.66f, 0.47f), new Color(0.72f, 0.45f, 0.32f), new Color(0.85f, 0.82f, 0.72f), new Color(0.55f, 0.58f, 0.62f) };
         var rnd = new System.Random(1404);   // same seed = same city on every phone
@@ -98,36 +100,16 @@ public partial class Game : MonoBehaviour
             for (int z = 0; z < Blocks; z++)
             {
                 var p = new Vector3(-Half + Cell * (x + 0.5f), 0, -Half + Cell * (z + 0.5f));
-                Part(PrimitiveType.Cube, root, p + Vector3.up * 0.05f, new Vector3(24, 0.1f, 24), new Color(0.62f, 0.60f, 0.56f), false);
+                Part(PrimitiveType.Cube, root, p + Vector3.up * 0.05f, new Vector3(24, 0.1f, 24), new Color(0.62f, 0.60f, 0.56f), false)
+                    .GetComponent<Renderer>().sharedMaterial = Textured("pavement", new Color(0.68f, 0.65f, 0.60f), 6f);
                 if (x == 3 && z == 3) { Monument(root, p); continue; }
                 if ((x + z * 3) % 7 == 2) { Park(root, p); continue; }
                 for (int i = 0; i < 4; i++)
                 {
-                    float h = 5 + rnd.Next(0, 14);
-                    var q = p + new Vector3(i % 2 == 0 ? -5.5f : 5.5f, h / 2, i < 2 ? -5.5f : 5.5f);
-                    var color = walls[rnd.Next(walls.Length)];
-                    Part(PrimitiveType.Cube, root, q, new Vector3(9, h, 9), color, true);
-                    for (float y = 4.4f; y < h - 0.8f; y += 2.6f)
-                    {
-                        var a = Part(PrimitiveType.Cube, root, new Vector3(q.x, y, q.z), new Vector3(9.06f, 1.3f, 7.4f), new Color(0.20f, 0.32f, 0.45f), false);
-                        var b = Part(PrimitiveType.Cube, root, new Vector3(q.x, y, q.z), new Vector3(7.4f, 1.3f, 9.06f), new Color(0.20f, 0.32f, 0.45f), false);
-                        if (rnd.Next(3) == 0) a.GetComponent<Renderer>().sharedMaterial = Glow(new Color(0.95f, 0.80f, 0.45f));
-                        if (rnd.Next(3) == 0) b.GetComponent<Renderer>().sharedMaterial = Glow(new Color(0.95f, 0.80f, 0.45f));
-                    }
-                    // pillars split the window bands into separate windows
-                    for (int s = -1; s <= 1; s += 2)
-                    {
-                        Part(PrimitiveType.Cube, root, new Vector3(q.x, h / 2, q.z + s * 1.25f), new Vector3(9.12f, h, 0.35f), color, false);
-                        Part(PrimitiveType.Cube, root, new Vector3(q.x + s * 1.25f, h / 2, q.z), new Vector3(0.35f, h, 9.12f), color, false);
-                    }
-                    // roof edge, water cooler, shop front
-                    Part(PrimitiveType.Cube, root, new Vector3(q.x, h + 0.15f, q.z), new Vector3(9.5f, 0.3f, 9.5f), color * 0.7f, false);
-                    Part(PrimitiveType.Cube, root, new Vector3(q.x + rnd.Next(-2, 3), h + 0.85f, q.z + rnd.Next(-2, 3)), new Vector3(1.6f, 1.1f, 1.6f), new Color(0.70f, 0.72f, 0.74f), false);
                     float face = i % 2 == 0 ? -1 : 1;
-                    var awnings = new[] { new Color(0.10f, 0.45f, 0.25f), new Color(0.75f, 0.15f, 0.12f), new Color(0.12f, 0.35f, 0.60f) };
-                    Part(PrimitiveType.Cube, root, new Vector3(q.x + face * 4.53f, 1.25f, q.z), new Vector3(0.1f, 2.4f, 3.2f), new Color(0.24f, 0.17f, 0.12f), false);
-                    Part(PrimitiveType.Cube, root, new Vector3(q.x + face * 5f, 2.75f, q.z), new Vector3(1.1f, 0.15f, 4.4f), awnings[rnd.Next(awnings.Length)], false);
-                    ShopSign(root, new Vector3(q.x + face * 4.65f, 3.35f, q.z), face, ShopNames[rnd.Next(ShopNames.Length)]);
+                    var at = p + new Vector3(face * 6.4f, 0, i < 2 ? -5.8f : 5.8f);
+                    Building("ABCDEFGH"[rnd.Next(8)], at, face, rnd.Next(4) == 0);
+                    ShopSign(root, new Vector3(at.x + face * 3.75f, 4.1f, at.z), face, ShopNames[rnd.Next(ShopNames.Length)]);
                 }
             }
 
@@ -212,65 +194,42 @@ public partial class Game : MonoBehaviour
         return j;
     }
 
-    Transform BuildCar(Color paint, int type)
+    Transform BuildCar(string kind)
     {
+        const float size = 4.4f;
         var t = new GameObject("Car").transform;
-        var glass = new Color(0.15f, 0.22f, 0.30f);
-        var dark = new Color(0.10f, 0.10f, 0.11f);
-        Blob(t, new Vector3(2.6f, 0.005f, 4.4f));
-        Part(PrimitiveType.Cube, t, new Vector3(0, 0.72f, 0), new Vector3(2, 0.55f, 4), paint, false);
-        if (type == 2)          // van
-        {
-            Part(PrimitiveType.Cube, t, new Vector3(0, 1.45f, -0.45f), new Vector3(1.9f, 0.95f, 3), paint, false);
-            Part(PrimitiveType.Cube, t, new Vector3(0, 1.55f, 0.2f), new Vector3(1.94f, 0.5f, 1.5f), glass, false);
-        }
-        else
-        {
-            float z = type == 1 ? 0.45f : -0.3f, length = type == 1 ? 1.3f : 2f;
-            Part(PrimitiveType.Cube, t, new Vector3(0, 1.3f, z), new Vector3(1.75f, 0.55f, length * 0.8f), glass, false);
-            Part(PrimitiveType.Cube, t, new Vector3(0, 1.62f, z), new Vector3(1.8f, 0.12f, length * 0.85f), paint * 0.85f, false);
-            for (int s = -1; s <= 1; s += 2)
-            {
-                Part(PrimitiveType.Cube, t, new Vector3(s * 0.86f, 1.3f, z), new Vector3(0.08f, 0.55f, 0.14f), paint, false);
-                if (type == 1) Part(PrimitiveType.Cube, t, new Vector3(s * 0.94f, 1.15f, -1.15f), new Vector3(0.12f, 0.35f, 1.7f), paint, false);
-            }
-            if (type == 1) Part(PrimitiveType.Cube, t, new Vector3(0, 1.15f, -1.95f), new Vector3(1.9f, 0.35f, 0.1f), paint, false);
-        }
-        for (int s = -1; s <= 1; s += 2)
-        {
-            Part(PrimitiveType.Cube, t, new Vector3(0, 0.55f, s * 2.02f), new Vector3(2.05f, 0.22f, 0.15f), dark, false);
-            Part(PrimitiveType.Cube, t, new Vector3(s * 1.12f, 1.12f, 0.75f), new Vector3(0.24f, 0.16f, 0.12f), dark, false);
-            Part(PrimitiveType.Cube, t, new Vector3(s * 0.65f, 0.8f, 2.01f), new Vector3(0.4f, 0.18f, 0.06f), Color.white, false)
-                .GetComponent<Renderer>().sharedMaterial = Glow(new Color(1f, 0.95f, 0.75f));
-            Part(PrimitiveType.Cube, t, new Vector3(s * 0.65f, 0.8f, -2.01f), new Vector3(0.35f, 0.18f, 0.06f), Color.red, false)
-                .GetComponent<Renderer>().sharedMaterial = Glow(new Color(0.9f, 0.08f, 0.05f));
-        }
-        for (int s = -1; s <= 1; s += 2)
-        {
-            Part(PrimitiveType.Cube, t, new Vector3(0, 0.78f, s * 2.03f), new Vector3(0.6f, 0.15f, 0.02f), Color.white, false);
-            Part(PrimitiveType.Cube, t, new Vector3(-0.27f, 0.78f, s * 2.035f), new Vector3(0.07f, 0.15f, 0.02f), new Color(0.05f, 0.2f, 0.7f), false);
-        }
+        Blob(t, new Vector3(2.4f, 0.005f, 4.4f));
+        var lift = Vector3.up * 0.22f;   // wheels reach slightly below the model origin
+        Model("car_" + kind, t, lift, size);
         var wheels = new Transform[4];
+        string[] corners = { "front_left", "front_right", "rear_left", "rear_right" };
         for (int w = 0; w < 4; w++)
         {
-            float side = w % 2 == 0 ? -1 : 1;
-            wheels[w] = Joint(t, new Vector3(side * 0.98f, 0.42f, w < 2 ? -1.35f : 1.35f));
-            Part(PrimitiveType.Cylinder, wheels[w], Vector3.zero, new Vector3(0.82f, 0.14f, 0.82f), dark, false).localRotation = Quaternion.Euler(0, 0, 90);
-            Part(PrimitiveType.Cube, wheels[w], new Vector3(side * 0.15f, 0, 0), new Vector3(0.04f, 0.48f, 0.12f), new Color(0.75f, 0.76f, 0.78f), false);
-            Part(PrimitiveType.Cube, wheels[w], new Vector3(side * 0.15f, 0, 0), new Vector3(0.04f, 0.12f, 0.48f), new Color(0.75f, 0.76f, 0.78f), false);
+            var wheel = Model("car_" + kind + "_wheel_" + corners[w], t, lift, size);
+            // turn each wheel around its own centre
+            var centre = t.InverseTransformPoint(wheel.GetComponentInChildren<Renderer>().bounds.center);
+            wheels[w] = Joint(t, centre);
+            wheel.SetParent(wheels[w], true);
         }
         t.gameObject.AddComponent<Wheels>().wheels = wheels;
+        for (int s = -1; s <= 1; s += 2)
+        {
+            Part(PrimitiveType.Cube, t, new Vector3(s * 0.55f, 0.72f, 2.08f), new Vector3(0.3f, 0.14f, 0.04f), Color.white, false)
+                .GetComponent<Renderer>().sharedMaterial = Glow(new Color(1f, 0.95f, 0.75f));
+            Part(PrimitiveType.Cube, t, new Vector3(s * 0.55f, 0.72f, -2.08f), new Vector3(0.3f, 0.14f, 0.04f), Color.red, false)
+                .GetComponent<Renderer>().sharedMaterial = Glow(new Color(0.9f, 0.08f, 0.05f));
+        }
         var box = t.gameObject.AddComponent<BoxCollider>();
-        box.center = new Vector3(0, 0.95f, 0); box.size = new Vector3(2, 1.4f, 4);
+        box.center = new Vector3(0, 0.95f, 0); box.size = new Vector3(1.9f, 1.4f, 4.1f);
         return t;
     }
 
     void SpawnCars()
     {
-        Color[] paint = { new Color(0.92f, 0.92f, 0.93f), new Color(0.1f, 0.35f, 0.7f), new Color(0.75f, 0.12f, 0.1f), new Color(0.62f, 0.63f, 0.66f) };
+        string[] kinds = { "sedan", "hatchback", "stationwagon" };
         for (int i = 0; i < 8; i++)
         {
-            var t = BuildCar(paint[i % 4], i % 3);
+            var t = BuildCar(kinds[i % kinds.Length]);
             t.position = new Vector3(-Half + Cell * (i % 5 + 1), 0.05f, -Half + Cell * (i % 4 + 1) + 8);
             cars.Add(new Car { t = t, box = t.GetComponent<BoxCollider>() });
         }
